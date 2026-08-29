@@ -4,6 +4,9 @@ import {
   clearDropboxTokens,
 } from "./config.js";
 
+import { webcrypto } from 'node:crypto';
+globalThis.crypto ??= webcrypto as unknown as Crypto;
+
 export const DROPBOX_APP_KEY = "m7w85uty7m745ph";
 export const DROPBOX_SYNC_FILE_PATH = "/sync-data.json";
 
