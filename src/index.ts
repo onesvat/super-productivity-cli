@@ -4,6 +4,7 @@ import {
   loginCommand,
   logoutCommand,
   encryptKeyCommand,
+  apiTokenCommand,
   statusCommand,
   taskCommand,
   projectCommand,
@@ -13,11 +14,12 @@ import {
   stateCommand,
 } from "./commands/index.js";
 import { getDropboxConfig } from "./lib/config.js";
-import { Backend } from "./lib/backend.js";
-import { ApiBackend } from "./lib/api-backend.js";
+import { setBackend } from "./lib/backend-registry.js";
+import { createApiBackend } from "./lib/api-backend.js";
 import { DropboxBackend } from "./lib/dropbox-backend.js";
+import type { Backend } from "./lib/backend.js";
 import { checkHealth, DEFAULT_API_URL } from "./lib/api-client.js";
-import { readFileSync } from "fs";
+import { readFileSync, realpathSync } from "fs";
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
 
@@ -25,16 +27,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const VERSION = JSON.parse(readFileSync(join(__dirname, "../package.json"), "utf-8")).version;
 
-let selectedBackend: Backend | null = null;
 
-export const getBackend = (): Backend => {
-  if (!selectedBackend) {
-    throw new Error("Backend not initialized");
-  }
-  return selectedBackend;
-};
-
-const detectBackend = async (options: { dropbox?: boolean; api?: string }): Promise<Backend> => {
+export const detectBackend = async (options: { dropbox?: boolean; api?: string; token?: string }): Promise<Backend> => {
   if (options.dropbox) {
     return new DropboxBackend();
   }
@@ -42,13 +36,13 @@ const detectBackend = async (options: { dropbox?: boolean; api?: string }): Prom
   const apiUrl = options.api || process.env.SP_API_URL || DEFAULT_API_URL;
   
   if (options.api) {
-    return new ApiBackend(apiUrl);
+    return await createApiBackend(apiUrl, options.token);
   }
   
   const isApiAvailable = await checkHealth(apiUrl);
   
   if (isApiAvailable) {
-    return new ApiBackend(apiUrl);
+    return await createApiBackend(apiUrl, options.token);
   }
   
   return new DropboxBackend();
@@ -62,10 +56,16 @@ program
   .version(VERSION)
   .option("--dropbox", "Force use Dropbox backend (read-only)")
   .option("--api [url]", "Use Local REST API backend (full read-write)", DEFAULT_API_URL)
-  .hook("preAction", async (thisCommand) => {
+  .option("--token <token>", "Local REST API access token (overrides SP_API_TOKEN and stored config)")
+  .hook("preAction", async (thisCommand, actionCommand) => {
+    const NO_BACKEND_COMMANDS: Record<string, true> = { login: true, logout: true, "encrypt-key": true, "api-token": true };
+    if (NO_BACKEND_COMMANDS[actionCommand.name()]) {
+      return;
+    }
+    
     const options = thisCommand.opts();
     try {
-      selectedBackend = await detectBackend(options);
+      setBackend(await detectBackend(options));
     } catch (e) {
       console.error(`Error initializing backend: ${e instanceof Error ? e.message : e}`);
       process.exit(1);
@@ -75,6 +75,7 @@ program
 program.addCommand(loginCommand);
 program.addCommand(logoutCommand);
 program.addCommand(encryptKeyCommand);
+program.addCommand(apiTokenCommand);
 program.addCommand(statusCommand);
 program.addCommand(taskCommand);
 program.addCommand(projectCommand);
@@ -113,4 +114,14 @@ const run = async () => {
   await program.parseAsync();
 };
 
-run();
+const isEntryPoint = (() => {
+  try {
+    return !!process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+})();
+
+if (isEntryPoint) {
+  run();
+}

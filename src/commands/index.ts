@@ -5,8 +5,8 @@ import {
   logout,
   DROPBOX_SYNC_FILE_PATH,
 } from "../lib/dropbox.js";
-import { setEncryptKey, clearEncryptKey, getDropboxConfig, setDropboxConfig } from "../lib/config.js";
-import { getBackend } from "../index.js";
+import { setEncryptKey, clearEncryptKey, getDropboxConfig, setDropboxConfig, setApiToken, clearApiToken } from "../lib/config.js";
+import { getBackend } from "../lib/backend-registry.js";
 import { Backend, READ_ONLY_ERROR, Task, TaskFilters } from "../lib/backend.js";
 import { SyncData } from "../lib/sync-processor.js";
 import {
@@ -110,6 +110,23 @@ export const encryptKeyCommand = new Command("encrypt-key")
 
     await setEncryptKey(key);
     console.log(green("✓ Encryption key set"));
+    process.exit(0);
+  });
+
+export const apiTokenCommand = new Command("api-token")
+  .description("Manage the Local REST API access token (Settings → Misc → Access Token in the app)")
+  .argument("[token]", "Access token (omit to clear)")
+  .option("--clear", "Clear the stored token")
+  .action(async (token: string | undefined, options: { clear?: boolean }) => {
+    if (options.clear || !token) {
+      await clearApiToken();
+      console.log(green("✓ API token cleared"));
+      process.exit(0);
+      return;
+    }
+
+    await setApiToken(token);
+    console.log(green("✓ API token set"));
     process.exit(0);
   });
 

@@ -67,7 +67,7 @@ export async function checkHealth(baseUrl: string): Promise<boolean> {
   }
 }
 
-export async function apiGet<T>(baseUrl: string, path: string, query?: Record<string, string | boolean | undefined>): Promise<T> {
+export async function apiGet<T>(baseUrl: string, path: string, query?: Record<string, string | boolean | undefined>, token?: string): Promise<T> {
   const url = new URL(path, baseUrl);
   
   if (query) {
@@ -78,9 +78,12 @@ export async function apiGet<T>(baseUrl: string, path: string, query?: Record<st
     }
   }
   
+  const headers: Record<string, string> = { "Accept": "application/json" };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+  
   const response = await fetchWithTimeout(
     url.toString(),
-    { method: "GET", headers: { "Accept": "application/json" } },
+    { method: "GET", headers },
     REQUEST_TIMEOUT_MS
   );
   
@@ -97,12 +100,15 @@ export async function apiGet<T>(baseUrl: string, path: string, query?: Record<st
   return body.data as T;
 }
 
-export async function apiPost<T>(baseUrl: string, path: string, body?: unknown): Promise<T> {
+export async function apiPost<T>(baseUrl: string, path: string, body?: unknown, token?: string): Promise<T> {
+  const headers: Record<string, string> = { "Content-Type": "application/json", "Accept": "application/json" };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+  
   const response = await fetchWithTimeout(
     new URL(path, baseUrl).toString(),
     {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      headers,
       body: body ? JSON.stringify(body) : undefined,
     },
     REQUEST_TIMEOUT_MS
@@ -121,12 +127,15 @@ export async function apiPost<T>(baseUrl: string, path: string, body?: unknown):
   return respBody.data as T;
 }
 
-export async function apiPatch<T>(baseUrl: string, path: string, body: unknown): Promise<T> {
+export async function apiPatch<T>(baseUrl: string, path: string, body: unknown, token?: string): Promise<T> {
+  const headers: Record<string, string> = { "Content-Type": "application/json", "Accept": "application/json" };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+  
   const response = await fetchWithTimeout(
     new URL(path, baseUrl).toString(),
     {
       method: "PATCH",
-      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      headers,
       body: JSON.stringify(body),
     },
     REQUEST_TIMEOUT_MS
@@ -145,12 +154,15 @@ export async function apiPatch<T>(baseUrl: string, path: string, body: unknown):
   return respBody.data as T;
 }
 
-export async function apiDelete<T>(baseUrl: string, path: string): Promise<T> {
+export async function apiDelete<T>(baseUrl: string, path: string, token?: string): Promise<T> {
+  const headers: Record<string, string> = { "Accept": "application/json" };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+  
   const response = await fetchWithTimeout(
     new URL(path, baseUrl).toString(),
     {
       method: "DELETE",
-      headers: { "Accept": "application/json" },
+      headers,
     },
     REQUEST_TIMEOUT_MS
   );

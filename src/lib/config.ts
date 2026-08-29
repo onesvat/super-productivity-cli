@@ -15,6 +15,7 @@ export interface DropboxConfig {
 
 export interface Config {
   dropbox?: DropboxConfig;
+  apiToken?: string;
 }
 
 export const ensureConfigDir = (): void => {
@@ -35,7 +36,7 @@ export const loadConfig = async (): Promise<Config> => {
 
 export const saveConfig = async (config: Config): Promise<void> => {
   ensureConfigDir();
-  await writeFile(CONFIG_FILE, JSON.stringify(config, null, 2));
+  await writeFile(CONFIG_FILE, JSON.stringify(config, null, 2), { mode: 0o600 });
 };
 
 export const getDropboxConfig = async (): Promise<DropboxConfig | null> => {
@@ -74,4 +75,37 @@ export const clearEncryptKey = async (): Promise<void> => {
     delete config.dropbox.encryptKey;
     await saveConfig(config);
   }
+};
+
+export const getApiToken = async (): Promise<string | null> => {
+  const config = await loadConfig();
+  return config.apiToken || null;
+};
+
+export const setApiToken = async (token: string): Promise<void> => {
+  const config = await loadConfig();
+  config.apiToken = token;
+  await saveConfig(config);
+};
+
+export const clearApiToken = async (): Promise<void> => {
+  const config = await loadConfig();
+  if (config.apiToken) {
+    delete config.apiToken;
+    await saveConfig(config);
+  }
+};
+
+export const NO_API_TOKEN_ERROR =
+  "No Local REST API access token configured. Set --token, the SP_API_TOKEN environment variable, " +
+  "or run 'sp api-token <token>' to store one. Find your token in the app under Settings → Misc → Access Token.";
+
+/**
+ * Resolve the Local REST API access token, in precedence order:
+ * (1) the --token CLI flag, (2) the SP_API_TOKEN env var, (3) the persisted config file.
+ */
+export const resolveApiToken = async (cliToken?: string): Promise<string | null> => {
+  if (cliToken) return cliToken;
+  if (process.env.SP_API_TOKEN) return process.env.SP_API_TOKEN;
+  return await getApiToken();
 };

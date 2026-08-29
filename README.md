@@ -70,13 +70,17 @@ sp --help
 
 ### Option 1: Local REST API (Recommended - Full Features)
 
-> **Requirements**: Super Productivity desktop app must be running with Local REST API enabled.
+> **Requirements**: Super Productivity desktop app must be running with Local REST API enabled, and an access token from that app.
 
 1. Open Super Productivity desktop app
 2. Enable API: **Settings → Misc → Enable local REST API**
 3. The API runs at `http://127.0.0.1:3876`
+4. Copy your access token from **Settings → Misc → Access Token** and store it: `sp api-token <token>` (or pass `--token <token>` per invocation, or set the `SP_API_TOKEN` environment variable)
 
 ```bash
+# Store your access token once (Settings → Misc → Access Token in the app)
+sp api-token <token>
+
 # List tasks (auto-detects API)
 sp task list
 
@@ -138,6 +142,10 @@ sp --dropbox task list
 # Set custom API URL via environment variable
 export SP_API_URL=http://localhost:8080
 sp task list
+
+# Set the Local REST API access token (--token flag > SP_API_TOKEN env var > sp api-token)
+export SP_API_TOKEN=<token>
+sp task list
 ```
 
 ## Commands
@@ -150,6 +158,13 @@ sp task list
 | `sp logout` | Clear stored tokens |
 | `sp encrypt-key <password>` | Set encryption password |
 | `sp encrypt-key --clear` | Remove encryption password |
+
+### Authentication (Local REST API)
+
+| Command | Description |
+|---------|-------------|
+| `sp api-token <token>` | Store the Local REST API access token (Settings → Misc → Access Token in the app) |
+| `sp api-token --clear` | Remove the stored access token |
 
 ### Tasks (Read - Both Modes)
 
@@ -281,7 +296,8 @@ Config stored at `~/.config/super-productivity-cli/config.json`:
     "accessToken": "...",
     "refreshToken": "...",
     "encryptKey": "optional-password"
-  }
+  },
+  "apiToken": "your-local-rest-api-access-token"
 }
 ```
 
@@ -290,6 +306,7 @@ Config stored at `~/.config/super-productivity-cli/config.json`:
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `SP_API_URL` | Local REST API URL | `http://127.0.0.1:3876` |
+| `SP_API_TOKEN` | Local REST API access token (overrides stored config, overridden by `--token`) | — |
 
 ## Development
 
