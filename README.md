@@ -208,14 +208,14 @@ sp task update <id> --undone                    # Mark as not done
 sp task update <id> --due 2026-05-03            # Set due date
 sp task update <id> --due-with "2026-05-03T14:00:00"  # Set due date + time
 sp task update <id> --clear-due                 # Remove due date
-sp task update <id> --parent <parent-id>        # Convert to subtask
-sp task update <id> --clear-parent              # Convert back to main task
 
 # Reorder tasks for today
 sp task reorder                                # Show current order with IDs
 sp task reorder <id1> <id2> <id3> ...           # Set new order
 sp task reorder --day 2026-05-04 <ids...>       # Reorder for specific day
 ```
+
+> **Note:** Re-parenting an existing task (`--parent`/`--clear-parent` on `task update`) is **not supported** by Super Productivity's Local REST API — `PATCH /tasks/:id` rejects `parentId` with `400 UNSUPPORTED_FIELD`. The flags are intercepted client-side and fail immediately with an explanatory error rather than attempting a call that is guaranteed to fail. To re-parent a task, delete it and recreate it with `sp task create <title> --parent <id>`.
 
 ### Projects & Tags
 

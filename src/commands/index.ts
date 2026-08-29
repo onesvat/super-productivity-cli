@@ -628,9 +628,19 @@ taskCommand
   .option("--due <YYYY-MM-DD>", "Due date (e.g., '2026-05-03')")
   .option("--due-with <ISO-timestamp>", "Due date with time (e.g., '2026-05-03T14:00:00')")
   .option("--clear-due", "Clear due date fields")
-  .option("--parent <parent-id>", "Set parent task (convert to subtask)")
-  .option("--clear-parent", "Remove parent (convert to main task)")
+  .option("--parent <parent-id>", "[unsupported] re-parenting an existing task is rejected by the server; delete and recreate the task instead")
+  .option("--clear-parent", "[unsupported] re-parenting an existing task is rejected by the server; delete and recreate the task instead")
   .action(async (id: string, options: { title?: string; notes?: string; project?: string; estimate?: string; tag?: string; addTag?: string; removeTag?: string; done?: boolean; undone?: boolean; due?: string; dueWith?: string; clearDue?: boolean; parent?: string; clearParent?: boolean }) => {
+    if (options.parent || options.clearParent) {
+      console.error(red(
+        "Error: re-parenting an existing task is not supported by the Local REST API. " +
+        "PATCH /tasks/:id rejects 'parentId' with 400 UNSUPPORTED_FIELD (\"parentId cannot be set via PATCH — re-parenting is not supported by this API\"). " +
+        "Delete and recreate the task with the desired parent instead: 'sp task create <title> --parent <id>'."
+      ));
+      process.exit(1);
+      return;
+    }
+
     try {
       const backend = getBackend();
       
@@ -654,10 +664,6 @@ taskCommand
         updates.dueDay = null as unknown as string;
         updates.dueWithTime = null as unknown as number;
       }
-      
-      if (options.parent) updates.parentId = options.parent;
-      if (options.clearParent) updates.parentId = null as unknown as string;
-      
       if (options.tag) {
         updates.tagIds = options.tag.split(",").map((t) => t.trim());
       }
