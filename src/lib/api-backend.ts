@@ -16,6 +16,7 @@ import {
   apiDelete,
   DEFAULT_API_URL,
 } from "./api-client.js";
+import { resolveApiToken, NO_API_TOKEN_ERROR } from "./config.js";
 
 interface ApiTask {
   id: string;
@@ -93,13 +94,15 @@ export class ApiBackend implements Backend {
   name = "api";
   isReadOnly = false;
   private baseUrl: string;
+  private token?: string;
   
-  constructor(baseUrl?: string) {
+  constructor(baseUrl?: string, token?: string) {
     this.baseUrl = baseUrl || process.env.SP_API_URL || DEFAULT_API_URL;
+    this.token = token;
   }
-  
   async getStatus(): Promise<StatusData> {
-    const status = await apiGet<ApiStatus>(this.baseUrl, "/status");
+  
+    const status = await apiGet<ApiStatus>(this.baseUrl, "/status", undefined, this.token);
     return {
       currentTask: status.currentTask ? mapTask(status.currentTask) : null,
       currentTaskId: status.currentTaskId,
@@ -116,7 +119,7 @@ export class ApiBackend implements Backend {
     if (filters?.includeDone) query.includeDone = filters.includeDone;
     if (filters?.source) query.source = filters.source;
     
-    const tasks = await apiGet<ApiTask[]>(this.baseUrl, "/tasks", query);
+    const tasks = await apiGet<ApiTask[]>(this.baseUrl, "/tasks", query, this.token);
     
     let filtered = tasks.map(mapTask);
     
@@ -132,7 +135,7 @@ export class ApiBackend implements Backend {
         return false;
       });
       
-      const tags = await apiGet<ApiTag[]>(this.baseUrl, "/tags");
+      const tags = await apiGet<ApiTag[]>(this.baseUrl, "/tags", undefined, this.token);
       const todayTag = tags.find((t) => t.id === "TODAY");
       if (todayTag?.taskIds) {
         const orderMap = new Map(todayTag.taskIds.map((id, i) => [id, i]));
@@ -165,7 +168,7 @@ export class ApiBackend implements Backend {
   
   async getTask(id: string): Promise<Task | null> {
     try {
-      const task = await apiGet<ApiTask>(this.baseUrl, `/tasks/${id}`);
+      const task = await apiGet<ApiTask>(this.baseUrl, `/tasks/${id}`, undefined, this.token);
       return mapTask(task);
     } catch (e: unknown) {
       if ((e as { code?: string }).code === "TASK_NOT_FOUND") {
@@ -179,7 +182,8 @@ export class ApiBackend implements Backend {
     const projects = await apiGet<ApiProject[]>(
       this.baseUrl,
       "/projects",
-      query ? { query } : undefined
+      query ? { query } : undefined,
+      this.token
     );
     return projects.map(mapProject);
   }
@@ -188,7 +192,8 @@ export class ApiBackend implements Backend {
     const tags = await apiGet<ApiTag[]>(
       this.baseUrl,
       "/tags",
-      query ? { query } : undefined
+      query ? { query } : undefined,
+      this.token
     );
     return tags.map(mapTag);
   }
@@ -208,33 +213,44 @@ export class ApiBackend implements Backend {
     if (options?.dueWithTime) body.dueWithTime = options.dueWithTime;
     if (options?.parentId) body.parentId = options.parentId;
     
-    const task = await apiPost<ApiTask>(this.baseUrl, "/tasks", body);
+    const task = await apiPost<ApiTask>(this.baseUrl, "/tasks", body, this.token);
     return mapTask(task);
   }
   
   async updateTask(id: string, data: TaskUpdateData): Promise<Task> {
-    const task = await apiPatch<ApiTask>(this.baseUrl, `/tasks/${id}`, data);
+    const task = await apiPatch<ApiTask>(this.baseUrl, `/tasks/${id}`, data, this.token);
     return mapTask(task);
   }
   
   async deleteTask(id: string): Promise<void> {
-    await apiDelete(this.baseUrl, `/tasks/${id}`);
+    await apiDelete(this.baseUrl, `/tasks/${id}`, this.token);
   }
   
   async startTask(id: string): Promise<void> {
-    await apiPost(this.baseUrl, `/tasks/${id}/start`);
+    await apiPost(this.baseUrl, `/tasks/${id}/start`, undefined, this.token);
   }
   
   async stopTask(): Promise<void> {
-    await apiPost(this.baseUrl, "/task-control/stop");
+    await apiPost(this.baseUrl, "/task-control/stop", undefined, this.token);
   }
   
   async archiveTask(id: string): Promise<void> {
-    await apiPost(this.baseUrl, `/tasks/${id}/archive`);
+    await apiPost(this.baseUrl, `/tasks/${id}/archive`, undefined, this.token);
   }
   
   async restoreTask(id: string): Promise<Task> {
-    const task = await apiPost<ApiTask>(this.baseUrl, `/tasks/${id}/restore`);
+    const task = await apiPost<ApiTask>(this.baseUrl, `/tasks/${id}/restore`, undefined, this.token);
     return mapTask(task);
   }
+}
+
+/**
+ * Resolve the Local REST API access token (--token flag > SP_API_TOKEN env var > stored
+ * config) and construct an ApiBackend, or throw a clear, actionable error before any
+ * network call if no token is available from any source.
+ */
+export async function createApiBackend(baseUrl: string, cliToken?: string): Promise<ApiBackend> {
+  const token = await resolveApiToken(cliToken);
+  if (!token) throw new Error(NO_API_TOKEN_ERROR);
+  return new ApiBackend(baseUrl, token);
 }

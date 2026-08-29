@@ -5,8 +5,8 @@ import {
   logout,
   DROPBOX_SYNC_FILE_PATH,
 } from "../lib/dropbox.js";
-import { setEncryptKey, clearEncryptKey, getDropboxConfig, setDropboxConfig } from "../lib/config.js";
-import { getBackend } from "../index.js";
+import { setEncryptKey, clearEncryptKey, getDropboxConfig, setDropboxConfig, setApiToken, clearApiToken } from "../lib/config.js";
+import { getBackend } from "../lib/backend-registry.js";
 import { Backend, READ_ONLY_ERROR, Task, TaskFilters } from "../lib/backend.js";
 import { SyncData } from "../lib/sync-processor.js";
 import {
@@ -110,6 +110,23 @@ export const encryptKeyCommand = new Command("encrypt-key")
 
     await setEncryptKey(key);
     console.log(green("✓ Encryption key set"));
+    process.exit(0);
+  });
+
+export const apiTokenCommand = new Command("api-token")
+  .description("Manage the Local REST API access token (Settings → Misc → Access Token in the app)")
+  .argument("[token]", "Access token (omit to clear)")
+  .option("--clear", "Clear the stored token")
+  .action(async (token: string | undefined, options: { clear?: boolean }) => {
+    if (options.clear || !token) {
+      await clearApiToken();
+      console.log(green("✓ API token cleared"));
+      process.exit(0);
+      return;
+    }
+
+    await setApiToken(token);
+    console.log(green("✓ API token set"));
     process.exit(0);
   });
 
@@ -611,9 +628,19 @@ taskCommand
   .option("--due <YYYY-MM-DD>", "Due date (e.g., '2026-05-03')")
   .option("--due-with <ISO-timestamp>", "Due date with time (e.g., '2026-05-03T14:00:00')")
   .option("--clear-due", "Clear due date fields")
-  .option("--parent <parent-id>", "Set parent task (convert to subtask)")
-  .option("--clear-parent", "Remove parent (convert to main task)")
+  .option("--parent <parent-id>", "[unsupported] re-parenting an existing task is rejected by the server; delete and recreate the task instead")
+  .option("--clear-parent", "[unsupported] re-parenting an existing task is rejected by the server; delete and recreate the task instead")
   .action(async (id: string, options: { title?: string; notes?: string; project?: string; estimate?: string; tag?: string; addTag?: string; removeTag?: string; done?: boolean; undone?: boolean; due?: string; dueWith?: string; clearDue?: boolean; parent?: string; clearParent?: boolean }) => {
+    if (options.parent || options.clearParent) {
+      console.error(red(
+        "Error: re-parenting an existing task is not supported by the Local REST API. " +
+        "PATCH /tasks/:id rejects 'parentId' with 400 UNSUPPORTED_FIELD (\"parentId cannot be set via PATCH — re-parenting is not supported by this API\"). " +
+        "Delete and recreate the task with the desired parent instead: 'sp task create <title> --parent <id>'."
+      ));
+      process.exit(1);
+      return;
+    }
+
     try {
       const backend = getBackend();
       
@@ -637,10 +664,6 @@ taskCommand
         updates.dueDay = null as unknown as string;
         updates.dueWithTime = null as unknown as number;
       }
-      
-      if (options.parent) updates.parentId = options.parent;
-      if (options.clearParent) updates.parentId = null as unknown as string;
-      
       if (options.tag) {
         updates.tagIds = options.tag.split(",").map((t) => t.trim());
       }
@@ -784,9 +807,19 @@ taskCommand
 
 taskCommand
   .command("reorder [ids...]")
-  .description("Reorder tasks for a specific day (default: today)")
-  .option("--day <YYYY-MM-DD>", "Day to reorder (default: today)")
+  .description("Show current task order for a day (default: today); reordering cannot be persisted by the Local REST API")
+  .option("--day <YYYY-MM-DD>", "Day to show order for (default: today)")
   .action(async (ids: string[], options: { day?: string }) => {
+    if (ids.length > 0) {
+      console.error(red(
+        "Error: task order cannot be persisted through the Local REST API — there is no endpoint or writable field for task/tag order. " +
+        "The previous implementation cleared and re-set each task's 'dueDay' field, which had no observable effect on order and risked leaving a task's due date cleared on partial failure. " +
+        "Run 'sp task reorder' with no arguments to view the current order; change task order in the Super Productivity app itself."
+      ));
+      process.exit(1);
+      return;
+    }
+
     try {
       const backend = getBackend();
       
@@ -799,48 +832,17 @@ taskCommand
       
       const allTasks = await backend.getTasks({ includeDone: false });
       const dayTasks = allTasks.filter(t => t.dueDay === day);
-      const currentIds = dayTasks.map(t => t.id).sort();
-      const inputIds = [...ids].sort();
       
       if (dayTasks.length === 0) {
         console.error(red(`No tasks with due ${day}`));
         process.exit(1);
       }
       
-      if (ids.length === 0) {
-        console.log(dim(`Current order for ${day}:`));
-        for (const task of dayTasks) {
-          console.log(`  ${task.id} ${task.title}`);
-        }
-        process.exit(0);
+      console.log(dim(`Current order for ${day}:`));
+      for (const task of dayTasks) {
+        console.log(`  ${task.id} ${task.title}`);
       }
-      
-      const currentSet = new Set(currentIds);
-      const inputSet = new Set(inputIds);
-      
-      const missing = currentIds.filter(id => !inputSet.has(id));
-      const extra = inputIds.filter(id => !currentSet.has(id));
-      
-      if (missing.length > 0 || extra.length > 0) {
-        console.error(red(`Validation failed for ${day}:`));
-        if (missing.length > 0) {
-          console.error(red(`  Missing: ${missing.join(", ")}`));
-        }
-        if (extra.length > 0) {
-          console.error(red(`  Extra: ${extra.join(", ")}`));
-        }
-        process.exit(1);
-      }
-      
-      for (const id of currentIds) {
-        await backend.updateTask(id, { dueDay: null });
-      }
-      
-      for (const id of ids) {
-        await backend.updateTask(id, { dueDay: day });
-      }
-      
-      console.log(green(`✓ Reordered ${ids.length} tasks for ${day}`));
+      process.exit(0);
     } catch (e) {
       console.error(red(`Error: ${e instanceof Error ? e.message : e}`));
       process.exit(1);

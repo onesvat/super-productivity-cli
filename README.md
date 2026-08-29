@@ -70,13 +70,17 @@ sp --help
 
 ### Option 1: Local REST API (Recommended - Full Features)
 
-> **Requirements**: Super Productivity desktop app must be running with Local REST API enabled.
+> **Requirements**: Super Productivity desktop app must be running with Local REST API enabled, and an access token from that app.
 
 1. Open Super Productivity desktop app
 2. Enable API: **Settings → Misc → Enable local REST API**
 3. The API runs at `http://127.0.0.1:3876`
+4. Copy your access token from **Settings → Misc → Access Token** and store it: `sp api-token <token>` (or pass `--token <token>` per invocation, or set the `SP_API_TOKEN` environment variable)
 
 ```bash
+# Store your access token once (Settings → Misc → Access Token in the app)
+sp api-token <token>
+
 # List tasks (auto-detects API)
 sp task list
 
@@ -138,6 +142,10 @@ sp --dropbox task list
 # Set custom API URL via environment variable
 export SP_API_URL=http://localhost:8080
 sp task list
+
+# Set the Local REST API access token (--token flag > SP_API_TOKEN env var > sp api-token)
+export SP_API_TOKEN=<token>
+sp task list
 ```
 
 ## Commands
@@ -150,6 +158,13 @@ sp task list
 | `sp logout` | Clear stored tokens |
 | `sp encrypt-key <password>` | Set encryption password |
 | `sp encrypt-key --clear` | Remove encryption password |
+
+### Authentication (Local REST API)
+
+| Command | Description |
+|---------|-------------|
+| `sp api-token <token>` | Store the Local REST API access token (Settings → Misc → Access Token in the app) |
+| `sp api-token --clear` | Remove the stored access token |
 
 ### Tasks (Read - Both Modes)
 
@@ -177,7 +192,7 @@ sp task list
 | `sp task stop` | Stop current task |
 | `sp task archive <id>` | Archive a task |
 | `sp task restore <id>` | Restore archived task |
-| `sp task reorder [ids...]` | Reorder tasks for a day (default: today) |
+| `sp task reorder [ids...]` | Show current task order for a day (default: today); does not accept ids — see note below |
 
 ### Task Update Options
 
@@ -193,14 +208,15 @@ sp task update <id> --undone                    # Mark as not done
 sp task update <id> --due 2026-05-03            # Set due date
 sp task update <id> --due-with "2026-05-03T14:00:00"  # Set due date + time
 sp task update <id> --clear-due                 # Remove due date
-sp task update <id> --parent <parent-id>        # Convert to subtask
-sp task update <id> --clear-parent              # Convert back to main task
 
-# Reorder tasks for today
-sp task reorder                                # Show current order with IDs
-sp task reorder <id1> <id2> <id3> ...           # Set new order
-sp task reorder --day 2026-05-04 <ids...>       # Reorder for specific day
+# Show current order for today (read-only)
+sp task reorder
+sp task reorder --day 2026-05-04
 ```
+
+> **Note:** Re-parenting an existing task (`--parent`/`--clear-parent` on `task update`) is **not supported** by Super Productivity's Local REST API — `PATCH /tasks/:id` rejects `parentId` with `400 UNSUPPORTED_FIELD`. The flags are intercepted client-side and fail immediately with an explanatory error rather than attempting a call that is guaranteed to fail. To re-parent a task, delete it and recreate it with `sp task create <title> --parent <id>`.
+>
+> **Note:** Reordering tasks (`sp task reorder <ids...>`) is **not supported** by Super Productivity's Local REST API — there is no endpoint or writable field for task/tag order. Passing ids fails immediately with an explanatory error rather than silently doing nothing. To reorder tasks, use the Super Productivity app itself.
 
 ### Projects & Tags
 
@@ -281,7 +297,8 @@ Config stored at `~/.config/super-productivity-cli/config.json`:
     "accessToken": "...",
     "refreshToken": "...",
     "encryptKey": "optional-password"
-  }
+  },
+  "apiToken": "your-local-rest-api-access-token"
 }
 ```
 
@@ -290,6 +307,7 @@ Config stored at `~/.config/super-productivity-cli/config.json`:
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `SP_API_URL` | Local REST API URL | `http://127.0.0.1:3876` |
+| `SP_API_TOKEN` | Local REST API access token (overrides stored config, overridden by `--token`) | — |
 
 ## Development
 
