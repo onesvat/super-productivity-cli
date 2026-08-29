@@ -192,7 +192,7 @@ sp task list
 | `sp task stop` | Stop current task |
 | `sp task archive <id>` | Archive a task |
 | `sp task restore <id>` | Restore archived task |
-| `sp task reorder [ids...]` | Reorder tasks for a day (default: today) |
+| `sp task reorder [ids...]` | Show current task order for a day (default: today); does not accept ids — see note below |
 
 ### Task Update Options
 
@@ -209,13 +209,14 @@ sp task update <id> --due 2026-05-03            # Set due date
 sp task update <id> --due-with "2026-05-03T14:00:00"  # Set due date + time
 sp task update <id> --clear-due                 # Remove due date
 
-# Reorder tasks for today
-sp task reorder                                # Show current order with IDs
-sp task reorder <id1> <id2> <id3> ...           # Set new order
-sp task reorder --day 2026-05-04 <ids...>       # Reorder for specific day
+# Show current order for today (read-only)
+sp task reorder
+sp task reorder --day 2026-05-04
 ```
 
 > **Note:** Re-parenting an existing task (`--parent`/`--clear-parent` on `task update`) is **not supported** by Super Productivity's Local REST API — `PATCH /tasks/:id` rejects `parentId` with `400 UNSUPPORTED_FIELD`. The flags are intercepted client-side and fail immediately with an explanatory error rather than attempting a call that is guaranteed to fail. To re-parent a task, delete it and recreate it with `sp task create <title> --parent <id>`.
+>
+> **Note:** Reordering tasks (`sp task reorder <ids...>`) is **not supported** by Super Productivity's Local REST API — there is no endpoint or writable field for task/tag order. Passing ids fails immediately with an explanatory error rather than silently doing nothing. To reorder tasks, use the Super Productivity app itself.
 
 ### Projects & Tags
 
