@@ -135,8 +135,8 @@ export class DropboxBackend implements Backend {
         if (task.isDone) continue;
         const dueDay = task.dueDay as string | undefined;
         const dueWithTime = task.dueWithTime as number | undefined;
-        if (dueDay && dueDay < today) continue;
-        if (dueWithTime && new Date(dueWithTime).toISOString().slice(0, 10) < today) continue;
+        if (dueDay && dueDay >= today) continue;
+        if (dueWithTime && new Date(dueWithTime).toISOString().slice(0, 10) >= today) continue;
         if (!dueDay && !dueWithTime) continue;
       } else {
         if (!filters?.includeDone && task.isDone) continue;

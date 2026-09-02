@@ -1,6 +1,9 @@
 import { argon2id } from "hash-wasm";
 import { gcm } from "@noble/ciphers/aes.js";
 
+import { webcrypto } from 'node:crypto';
+globalThis.crypto ??= webcrypto as unknown as Crypto;
+
 const ALGORITHM = "AES-GCM" as const;
 const SALT_LENGTH = 16;
 const IV_LENGTH = 12;
